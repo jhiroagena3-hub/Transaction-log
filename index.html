@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        max-width: 450px;
+        margin: 20px auto;
+        padding: 25px;
+        background-color: #f4f7f6;
+        color: #333;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      }
+      h2 { color: #2e7d32; text-align: center; margin-bottom: 20px; }
+      
+      input, select, button, textarea {
+        width: 100%;
+        margin: 8px 0;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        box-sizing: border-box;
+        font-size: 14px;
+      }
+
+      button {
+        background: #2e7d32;
+        color: white;
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.3s ease;
+      }
+
+      button:hover { background: #1b5e20; }
+      button:disabled { background: #9e9e9e; cursor: not-allowed; }
+
+      button.clicked {
+        background-color: #1b5e20 !important;
+        transform: scale(0.98);
+      }
+
+      /* --- HISTORY STYLES --- */
+      .history-container { margin-top: 25px; border-top: 2px solid #2e7d32; padding-top: 15px; }
+      .history-header { 
+        background: #2e7d32; color: white; padding: 12px; 
+        border-radius: 8px; cursor: pointer; display: flex; 
+        justify-content: space-between; align-items: center; font-weight: bold;
+      }
+      .history-content { 
+        display: none; 
+        background: white; border: 1px solid #ddd; border-top: none;
+        border-radius: 0 0 8px 8px; max-height: 200px; overflow-y: auto;
+      }
+      .history-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px; border-bottom: 1px solid #eee; cursor: pointer;
+      }
+      .history-item:hover { background: #f9f9f9; }
+      .history-type { font-weight: bold; color: #2e7d32; font-size: 12px; }
+      .history-item {
+        padding: 10px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .history-item:hover { background: #e8f5e9; }
+      
+      .history-full-code { 
+        font-family: monospace; 
+        color: #444; 
+        font-size: 12px; /* Increased size for readability */
+        word-break: break-all; 
+        background: #f1f1f1; 
+        padding: 4px 6px; 
+        border-radius: 4px;
+        margin-top: 5px;
+        display: block;
+        border: 1px solid #ddd;
+      }
+
+      /* --- MODAL STYLES --- */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.6);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .modal-content {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        max-width: 320px;
+        text-align: center;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      }
+
+      .modal-btns {
+        display: flex; gap: 10px; margin-top: 20px;
+      }
+
+      .search-box { padding: 15px; background: #e8f5e9; border-radius: 8px; margin-bottom: 20px; }
+      .btn-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 15px; }
+      #status, #searchStatus { font-weight: bold; text-align: center; font-size: 13px; }
+      textarea { resize: vertical; min-height: 60px; }
+    </style>
+  </head>
+  <body>
+
+    <div id="deleteModal" class="modal-overlay">
+      <div class="modal-content">
+        <h3 style="color:#d32f2f; margin-top:0;">Confirm Delete</h3>
+        <p>This will permanently remove transaction <br><b id="modalCodeDisplay"></b>.</p>
+        <div class="modal-btns">
+          <button style="background:#546e7a;" onclick="closeDeleteModal()">Cancel</button>
+          <button style="background:#d32f2f;" onclick="executeDelete()">Confirm Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <h2>Transaction Entry</h2>
+
+    <div class="search-box">
+      <input id="searchCode" placeholder="Enter Code to Search">
+      <button onclick="clickButton(this); searchCode()">Search</button>
+      <p id="searchStatus"></p>
+    </div>
+
+    <input id="code" placeholder="Code" readonly>
+    <input id="date" type="date">
+
+    <select id="type" onchange="loadCategories()">
+      <option value="">Select Type</option>
+    </select>
+
+    <select id="category">
+      <option value="">Select Category</option>
+    </select>
+
+    <select id="account">
+      <option value="">Select Account</option>
+    </select>
+
+    <input id="amount" type="text" placeholder="Amount" onblur="formatAmount()">
+    <input id="taxType" placeholder="Tax Type" readonly>
+    <textarea id="description" placeholder="Description"></textarea>
+
+    <button onclick="clickButton(this); verify()">Verify</button>
+    
+    <div class="btn-group">
+      <button onclick="clickButton(this); submit()" id="submitBtn" disabled>Submit</button>
+      <button onclick="clickButton(this); done()" style="background:#546e7a;">Done</button>
+      <button onclick="clickButton(this); openDeleteModal()" id="deleteBtn" style="background:#d32f2f; display:none;">Delete</button>
+    </div>
+
+    <p id="status"></p>
+
+    <div class="history-container">
+      <div class="history-header" onclick="toggleHistory()">
+        <span>Weekly Receipt History</span>
+        <span id="foldArrow">▼</span>
+      </div>
+      <div id="historyList" class="history-content"></div>
+    </div>
+
+    <script>
+      let categoryMap = {};
+      let verified = false;
+      let taxAmount = 0;
+
+      function clickButton(btn) {
+        btn.classList.add("clicked");
+        setTimeout(() => btn.classList.remove("clicked"), 300);
+      }
+
+      function openDeleteModal() {
+        const code = document.getElementById("code").value;
+        if (!code) return;
+        document.getElementById("modalCodeDisplay").innerText = code;
+        document.getElementById("deleteModal").style.display = "flex";
+      }
+
+      function closeDeleteModal() {
+        document.getElementById("deleteModal").style.display = "none";
+      }
+
+      function executeDelete() {
+        const code = document.getElementById("code").value;
+        closeDeleteModal();
+        document.getElementById("status").innerText = "Deleting transaction...";
+        deleteTransaction(code);
+      }
+
+      function toggleHistory() {
+        const content = document.getElementById("historyList");
+        const arrow = document.getElementById("foldArrow");
+        if (content.style.display === "block") {
+          content.style.display = "none";
+          arrow.innerText = "▼";
+        } else {
+          content.style.display = "block";
+          arrow.innerText = "▲";
+          loadHistory();
+        }
+      }
+
+      function loadHistory() {
+        const listContainer = document.getElementById("historyList");
+        fetch("YOUR_WEBAPP_URL?action=getHistory")
+          .then(res => res.json())
+          .then(data => {
+            if (!data || data.length === 0) {
+              listContainer.innerHTML = `<div style="padding:10px; font-size:12px; color:#666;">No transactions this week.</div>`;
+              return;
+            }
+
+            let html = "";
+            let lastHeader = "";
+
+            data.forEach(item => {
+              const itemDate = new Date(item.dateStr);
+              const today = new Date();
+              const yesterday = new Date();
+              yesterday.setDate(today.getDate() - 1);
+
+              let currentHeader = "";
+              if (itemDate.toDateString() === today.toDateString()) {
+                currentHeader = "TODAY";
+              } else if (itemDate.toDateString() === yesterday.toDateString()) {
+                currentHeader = "YESTERDAY";
+              } else {
+                const mm = String(itemDate.getMonth() + 1).padStart(2, '0');
+                const dd = String(itemDate.getDate()).padStart(2, '0');
+                const yyyy = itemDate.getFullYear();
+                currentHeader = mm + "/" + dd + "/" + yyyy;
+              }
+
+              if (currentHeader !== lastHeader) {
+                html += `<div style="background:#2e7d32; color:white; padding:8px 12px; font-size:13px; font-weight:bold; margin-top:12px; border-radius:8px;">${currentHeader}</div>`;
+                lastHeader = currentHeader;
+              }
+
+              html += `
+                <div class="history-item" onclick="quickLoad('${item.code}')" style="display:flex; align-items:center; padding:10px 5px; border-bottom:1px solid #eee; cursor:pointer; background:white;">
+                  <span style="font-weight:bold; color:#2e7d32; font-size:14px; min-width:70px;">${item.type}</span>
+                  <span style="font-family:monospace; font-size:11px; color:#333; background:#f5f5f5; padding:6px 10px; border-radius:6px; border:1px solid #ddd; word-break:break-all; flex-grow:1; text-align:center; margin-left:10px;">${item.code}</span>
+                </div>
+              `;
+            });
+
+            listContainer.innerHTML = html;
+          });
+      }
+
+      function quickLoad(fullCode) {
+        document.getElementById("searchCode").value = fullCode;
+        searchCode();
+      }
+
+      function searchCode() {
+        const codeInput = document.getElementById("searchCode").value;
+        if (!codeInput) return;
+
+        fetch("YOUR_WEBAPP_URL?action=search&code=" + encodeURIComponent(codeInput))
+          .then(res => res.json())
+          .then(res => {
+            if (!res || !res.found) {
+              document.getElementById("searchStatus").innerText = "Code not found.";
+              return;
+            }
+            const data = res.data;
+            document.getElementById("code").value = data.code || "";
+
+            const typeValue = data.type ? data.type.trim() : "";
+            document.getElementById("type").value = typeValue;
+
+            loadCategories();
+            document.getElementById("category").value = data.category ? data.category.trim() : "";
+
+            if (data.date) {
+              try {
+                let d = new Date(data.date);
+                if (!isNaN(d.getTime())) document.getElementById("date").value = d.toISOString().split('T')[0];
+              } catch(e) {}
+            }
+
+            if (data.amount !== undefined) {
+              let num = parseFloat(String(data.amount).replace(/,/g, ""));
+              document.getElementById("amount").value = isNaN(num) ? "" : num.toLocaleString("en-US", {minimumFractionDigits: 2});
+            }
+
+            document.getElementById("account").value = data.account ? data.account.trim() : "";
+            document.getElementById("taxType").value = data.taxType ? data.taxType.trim() : "None";
+            document.getElementById("description").value = data.description ? data.description.trim() : "";
+
+            verified = true; 
+            document.getElementById("submitBtn").disabled = false;
+            document.getElementById("deleteBtn").style.display = "block";
+            document.getElementById("status").innerText = "Record loaded.";
+            document.getElementById("searchStatus").innerText = "Found ✅";
+          });
+      }
+
+      function formatAmount() {
+        const input = document.getElementById("amount");
+        let value = input.value.replace(/,/g, "");
+        if (value === "" || isNaN(value)) return;
+        input.value = Number(value).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      }
+
+      function verify() {
+        const currentCode = document.getElementById("code").value;
+        const data = {
+          date: document.getElementById("date").value,
+          type: document.getElementById("type").value,
+          category: document.getElementById("category").value,
+          account: document.getElementById("account").value,
+          amount: Number(document.getElementById("amount").value.replace(/,/g, ""))
+        };
+
+        fetch("YOUR_WEBAPP_URL?action=verify", {
+          method: "POST",
+          body: JSON.stringify(data),
+          headers: { "Content-Type": "application/json" }
+        })
+        .then(res => res.json())
+        .then(res => {
+          if (!res.success) {
+            document.getElementById("status").innerText = res.message;
+            return;
+          }
+          if (!currentCode) document.getElementById("code").value = res.code;
+          verified = true;
+          document.getElementById("submitBtn").disabled = false;
+          document.getElementById("taxType").value = res.taxType || "None";
+          taxAmount = res.taxAmount || 0;
+          document.getElementById("status").innerText = "Verified! ✅";
+        });
+      }
+
+      function submit() {
+        if (!verified) return;
+        const data = {
+          code: document.getElementById("code").value,
+          date: document.getElementById("date").value,
+          type: document.getElementById("type").value,
+          category: document.getElementById("category").value,
+          account: document.getElementById("account").value,
+          amount: Number(document.getElementById("amount").value.replace(/,/g, "")),
+          taxType: document.getElementById("taxType").value,
+          taxAmount: taxAmount,
+          description: document.getElementById("description").value
+        };
+        sendToSheet(data);
+      }
+
+      function done() {
+        ["code", "date", "type", "account", "amount", "taxType", "description", "searchCode"].forEach(id => {
+          document.getElementById(id).value = "";
+        });
+        document.getElementById("category").innerHTML = `<option value="">Select Category</option>`;
+        verified = false;
+        document.getElementById("submitBtn").disabled = true;
+        document.getElementById("deleteBtn").style.display = "none";
+        document.getElementById("status").innerText = "";
+        document.getElementById("searchStatus").innerText = "";
+      }
+
+      function loadDropdowns() {
+        fetch("YOUR_WEBAPP_URL?action=getData")
+          .then(res => res.json())
+          .then(data => {
+            categoryMap = data.categories;
+            data.types.forEach(t => document.getElementById("type").innerHTML += `<option value="${t}">${t}</option>`);
+            data.accounts.forEach(a => document.getElementById("account").innerHTML += `<option value="${a}">${a}</option>`);
+          });
+      }
+
+      function loadCategories() {
+        const type = document.getElementById("type").value ? document.getElementById("type").value.trim() : "";
+        const categorySelect = document.getElementById("category");
+        categorySelect.innerHTML = `<option value="">Select Category</option>`;
+        if (type && categoryMap[type]) {
+          categoryMap[type].forEach(cat => {
+            const opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            categorySelect.appendChild(opt);
+          });
+        }
+      }
+
+      function sendToSheet(data) {
+        fetch("YOUR_WEBAPP_URL", {
+          method: "POST",
+          body: JSON.stringify(data),
+          headers: {
+            "Content-Type": "application/json"
+          }
+        })
+        .then(res => res.json())
+        .then(result => {
+          document.getElementById("status").innerText = "Saved to Sheet!";
+          loadHistory();
+        })
+        .catch(err => {
+          document.getElementById("status").innerText = "Error saving to Sheet.";
+        });
+      }
+
+      function deleteTransaction(code) {
+        fetch("YOUR_WEBAPP_URL?action=delete&code=" + encodeURIComponent(code))
+          .then(res => res.json())
+          .then(res => {
+            document.getElementById("status").innerText = res.message;
+            loadHistory();
+            done();
+          });
+      }
+
+      window.onload = loadDropdowns;
+    </script>
+  </body>
+</html>
